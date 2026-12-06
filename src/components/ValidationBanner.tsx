@@ -1,12 +1,16 @@
-import type { ValidationError } from '../geometry/triangle/types';
-
 interface ValidationBannerProps {
-  error?: ValidationError;
+  error?: { title: string; details: string };
   hint?: string;
   isEmpty?: boolean;
+  emptyText?: string;
 }
 
-export function ValidationBanner({ error, hint, isEmpty }: ValidationBannerProps) {
+export function ValidationBanner({
+  error,
+  hint,
+  isEmpty,
+  emptyText,
+}: ValidationBannerProps) {
   if (error) {
     return (
       <div className="banner banner-error" role="alert">
@@ -28,10 +32,10 @@ export function ValidationBanner({ error, hint, isEmpty }: ValidationBannerProps
   if (isEmpty) {
     return (
       <div className="banner banner-hint" role="status">
-        <h3 className="banner-title">Enter any known sides or angles</h3>
+        <h3 className="banner-title">Enter any known measurements</h3>
         <p className="banner-text">
-          Type directly into the triangle pills on the left—for example, all 3 sides (SSS), 2 sides and
-          an angle (SAS / SSA), or 1 side and 2 angles (ASA / AAS)—or pick a preset above.
+          {emptyText ??
+            'Type directly into the pills on the left, or pick a preset above.'}
         </p>
       </div>
     );

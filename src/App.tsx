@@ -1,13 +1,17 @@
 import { useMemo, useState } from 'react';
-import { Header } from './components/Header';
-import { PresetBar } from './components/PresetBar';
+import { CircleCanvas } from './components/CircleCanvas';
+import { CircleSolutionPanel } from './components/CircleSolutionPanel';
+import { Header, type ShapeKind } from './components/Header';
+import { PresetBar, type PresetItem } from './components/PresetBar';
 import { SolutionPanel } from './components/SolutionPanel';
 import { TriangleCanvas } from './components/TriangleCanvas';
 import { ValidationBanner } from './components/ValidationBanner';
+import { solveCircle } from './geometry/circle/solver';
+import type { CircleFieldKey, CircleInputStrings } from './geometry/circle/types';
 import { solveTriangle } from './geometry/triangle/solver';
 import type { FieldKey, TriangleInputStrings } from './geometry/triangle/types';
 
-const EMPTY_INPUTS: TriangleInputStrings = {
+const EMPTY_TRIANGLE: TriangleInputStrings = {
   a: '',
   b: '',
   c: '',
@@ -17,61 +21,151 @@ const EMPTY_INPUTS: TriangleInputStrings = {
   h: '',
 };
 
+const EMPTY_CIRCLE: CircleInputStrings = {
+  r: '',
+  d: '',
+  C: '',
+};
+
+const TRIANGLE_PRESETS: PresetItem<TriangleInputStrings>[] = [
+  {
+    label: '3-4-5 Right (SSS)',
+    values: { a: '3', b: '4', c: '5', A: '', B: '', C: '', h: '' },
+  },
+  {
+    label: 'Base + Height (c=10, h=6)',
+    values: { a: '', b: '', c: '10', A: '', B: '', C: '', h: '6' },
+  },
+  {
+    label: 'Scalene (5, 7, 9)',
+    values: { a: '5', b: '7', c: '9', A: '', B: '', C: '', h: '' },
+  },
+  {
+    label: 'SAS (6, 8, 60°)',
+    values: { a: '6', b: '8', c: '', A: '', B: '', C: '60', h: '' },
+  },
+  {
+    label: 'SSA Ambiguous',
+    values: { a: '7', b: '10', c: '', A: '30', B: '', C: '', h: '' },
+  },
+  {
+    label: 'Invalid Sides (1, 2, 5)',
+    values: { a: '1', b: '2', c: '5', A: '', B: '', C: '', h: '' },
+  },
+  {
+    label: 'Angles ≠ 180°',
+    values: { a: '', b: '', c: '', A: '60', B: '60', C: '70', h: '' },
+  },
+];
+
+const CIRCLE_PRESETS: PresetItem<CircleInputStrings>[] = [
+  { label: 'Radius (r = 5)', values: { r: '5', d: '', C: '' } },
+  { label: 'Diameter (d = 12)', values: { r: '', d: '12', C: '' } },
+  { label: 'Circumference (C = 31.4159)', values: { r: '', d: '', C: '31.4159' } },
+  { label: 'Conflict (r = 5, d = 11)', values: { r: '5', d: '11', C: '' } },
+];
+
 export function App() {
-  const [inputs, setInputs] = useState<TriangleInputStrings>(EMPTY_INPUTS);
+  const [activeShape, setActiveShape] = useState<ShapeKind>('triangle');
+  const [triInputs, setTriInputs] = useState<TriangleInputStrings>(EMPTY_TRIANGLE);
   const [selectedSolutionIdx, setSelectedSolutionIdx] = useState(0);
+  const [circleInputs, setCircleInputs] = useState<CircleInputStrings>(EMPTY_CIRCLE);
 
-  const result = useMemo(() => solveTriangle(inputs), [inputs]);
+  const triResult = useMemo(() => solveTriangle(triInputs), [triInputs]);
   const activeIndex =
-    selectedSolutionIdx < result.solutions.length ? selectedSolutionIdx : 0;
-  const activeSolution = result.solutions[activeIndex];
+    selectedSolutionIdx < triResult.solutions.length ? selectedSolutionIdx : 0;
+  const activeTriSolution = triResult.solutions[activeIndex];
 
-  const handleFieldChange = (field: FieldKey, value: string) => {
-    setInputs((prev) => ({ ...prev, [field]: value }));
+  const circleResult = useMemo(() => solveCircle(circleInputs), [circleInputs]);
+
+  const handleTriFieldChange = (field: FieldKey, value: string) => {
+    setTriInputs((prev) => ({ ...prev, [field]: value }));
     setSelectedSolutionIdx(0);
   };
 
-  const handleSelectPreset = (values: TriangleInputStrings) => {
-    setInputs(values);
-    setSelectedSolutionIdx(0);
-  };
-
-  const handleClear = () => {
-    setInputs(EMPTY_INPUTS);
-    setSelectedSolutionIdx(0);
+  const handleCircleFieldChange = (field: CircleFieldKey, value: string) => {
+    setCircleInputs((prev) => ({ ...prev, [field]: value }));
   };
 
   return (
     <div className="app-shell">
-      <Header />
-      <PresetBar onSelectPreset={handleSelectPreset} onClear={handleClear} />
+      <Header activeShape={activeShape} onSelectShape={setActiveShape} />
 
-      <main className="workspace-grid">
-        <TriangleCanvas
-          inputs={inputs}
-          solution={activeSolution}
-          error={result.error}
-          onChangeField={handleFieldChange}
-        />
-
-        <div className="results-column">
-          <ValidationBanner
-            error={result.error}
-            hint={result.hint}
-            isEmpty={result.status === 'empty'}
+      {activeShape === 'triangle' ? (
+        <>
+          <PresetBar
+            presets={TRIANGLE_PRESETS}
+            onSelectPreset={(values) => {
+              setTriInputs(values);
+              setSelectedSolutionIdx(0);
+            }}
+            onClear={() => {
+              setTriInputs(EMPTY_TRIANGLE);
+              setSelectedSolutionIdx(0);
+            }}
           />
 
-          {result.status === 'solved' ? (
-            <SolutionPanel
-              solutions={result.solutions}
-              selectedIndex={activeIndex}
-              onSelectSolution={setSelectedSolutionIdx}
-              isAmbiguousSsa={result.isAmbiguousSsa}
-              inputs={inputs}
+          <main className="workspace-grid">
+            <TriangleCanvas
+              inputs={triInputs}
+              solution={activeTriSolution}
+              error={triResult.error}
+              onChangeField={handleTriFieldChange}
             />
-          ) : null}
-        </div>
-      </main>
+
+            <div className="results-column">
+              <ValidationBanner
+                error={triResult.error}
+                hint={triResult.hint}
+                isEmpty={triResult.status === 'empty'}
+                emptyText="Type directly into the triangle pills on the left—for example, all 3 sides (SSS), base c + height h, 2 sides and an angle (SAS / SSA), or 1 side and 2 angles (ASA / AAS)—or pick a preset above."
+              />
+
+              {triResult.status === 'solved' ? (
+                <SolutionPanel
+                  solutions={triResult.solutions}
+                  selectedIndex={activeIndex}
+                  onSelectSolution={setSelectedSolutionIdx}
+                  isAmbiguousSsa={triResult.isAmbiguousSsa}
+                  inputs={triInputs}
+                />
+              ) : null}
+            </div>
+          </main>
+        </>
+      ) : (
+        <>
+          <PresetBar
+            presets={CIRCLE_PRESETS}
+            onSelectPreset={setCircleInputs}
+            onClear={() => setCircleInputs(EMPTY_CIRCLE)}
+          />
+
+          <main className="workspace-grid">
+            <CircleCanvas
+              inputs={circleInputs}
+              solution={circleResult.solution}
+              error={circleResult.error}
+              onChangeField={handleCircleFieldChange}
+            />
+
+            <div className="results-column">
+              <ValidationBanner
+                error={circleResult.error}
+                isEmpty={circleResult.status === 'empty'}
+                emptyText="Type any one of radius (r), diameter (d), or circumference (C) into the circle pills on the left—or pick a preset above."
+              />
+
+              {circleResult.status === 'solved' && circleResult.solution ? (
+                <CircleSolutionPanel
+                  solution={circleResult.solution}
+                  inputs={circleInputs}
+                />
+              ) : null}
+            </div>
+          </main>
+        </>
+      )}
     </div>
   );
 }
