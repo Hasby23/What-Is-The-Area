@@ -3,11 +3,15 @@ import { CircleCanvas } from './components/CircleCanvas';
 import { CircleSolutionPanel } from './components/CircleSolutionPanel';
 import { Header, type ShapeKind } from './components/Header';
 import { PresetBar, type PresetItem } from './components/PresetBar';
+import { RectangleCanvas } from './components/RectangleCanvas';
+import { RectangleSolutionPanel } from './components/RectangleSolutionPanel';
 import { SolutionPanel } from './components/SolutionPanel';
 import { TriangleCanvas } from './components/TriangleCanvas';
 import { ValidationBanner } from './components/ValidationBanner';
 import { solveCircle } from './geometry/circle/solver';
 import type { CircleFieldKey, CircleInputStrings } from './geometry/circle/types';
+import { solveRectangle } from './geometry/rectangle/solver';
+import type { RectangleFieldKey, RectangleInputStrings } from './geometry/rectangle/types';
 import { solveTriangle } from './geometry/triangle/solver';
 import type { FieldKey, TriangleInputStrings } from './geometry/triangle/types';
 
@@ -21,11 +25,8 @@ const EMPTY_TRIANGLE: TriangleInputStrings = {
   h: '',
 };
 
-const EMPTY_CIRCLE: CircleInputStrings = {
-  r: '',
-  d: '',
-  C: '',
-};
+const EMPTY_CIRCLE: CircleInputStrings = { r: '', d: '', C: '' };
+const EMPTY_RECTANGLE: RectangleInputStrings = { w: '', h: '', d: '', P: '' };
 
 const TRIANGLE_PRESETS: PresetItem<TriangleInputStrings>[] = [
   {
@@ -65,11 +66,19 @@ const CIRCLE_PRESETS: PresetItem<CircleInputStrings>[] = [
   { label: 'Conflict (r = 5, d = 11)', values: { r: '5', d: '11', C: '' } },
 ];
 
+const RECTANGLE_PRESETS: PresetItem<RectangleInputStrings>[] = [
+  { label: 'Rectangle (w=8, h=5)', values: { w: '8', h: '5', d: '', P: '' } },
+  { label: 'Square (w=6, h=6)', values: { w: '6', h: '6', d: '', P: '' } },
+  { label: 'Width + Diagonal (w=3, d=5)', values: { w: '3', h: '', d: '5', P: '' } },
+  { label: 'Invalid Diagonal (w=6, d=5)', values: { w: '6', h: '', d: '5', P: '' } },
+];
+
 export function App() {
   const [activeShape, setActiveShape] = useState<ShapeKind>('triangle');
   const [triInputs, setTriInputs] = useState<TriangleInputStrings>(EMPTY_TRIANGLE);
   const [selectedSolutionIdx, setSelectedSolutionIdx] = useState(0);
   const [circleInputs, setCircleInputs] = useState<CircleInputStrings>(EMPTY_CIRCLE);
+  const [rectInputs, setRectInputs] = useState<RectangleInputStrings>(EMPTY_RECTANGLE);
 
   const triResult = useMemo(() => solveTriangle(triInputs), [triInputs]);
   const activeIndex =
@@ -77,6 +86,7 @@ export function App() {
   const activeTriSolution = triResult.solutions[activeIndex];
 
   const circleResult = useMemo(() => solveCircle(circleInputs), [circleInputs]);
+  const rectResult = useMemo(() => solveRectangle(rectInputs), [rectInputs]);
 
   const handleTriFieldChange = (field: FieldKey, value: string) => {
     setTriInputs((prev) => ({ ...prev, [field]: value }));
@@ -85,6 +95,10 @@ export function App() {
 
   const handleCircleFieldChange = (field: CircleFieldKey, value: string) => {
     setCircleInputs((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleRectFieldChange = (field: RectangleFieldKey, value: string) => {
+    setRectInputs((prev) => ({ ...prev, [field]: value }));
   };
 
   return (
@@ -133,7 +147,7 @@ export function App() {
             </div>
           </main>
         </>
-      ) : (
+      ) : activeShape === 'circle' ? (
         <>
           <PresetBar
             presets={CIRCLE_PRESETS}
@@ -160,6 +174,39 @@ export function App() {
                 <CircleSolutionPanel
                   solution={circleResult.solution}
                   inputs={circleInputs}
+                />
+              ) : null}
+            </div>
+          </main>
+        </>
+      ) : (
+        <>
+          <PresetBar
+            presets={RECTANGLE_PRESETS}
+            onSelectPreset={setRectInputs}
+            onClear={() => setRectInputs(EMPTY_RECTANGLE)}
+          />
+
+          <main className="workspace-grid">
+            <RectangleCanvas
+              inputs={rectInputs}
+              solution={rectResult.solution}
+              error={rectResult.error}
+              onChangeField={handleRectFieldChange}
+            />
+
+            <div className="results-column">
+              <ValidationBanner
+                error={rectResult.error}
+                hint={rectResult.hint}
+                isEmpty={rectResult.status === 'empty'}
+                emptyText="Type any two of width (w), height (h), diagonal (d), or perimeter (P) into the rectangle pills on the left—or pick a preset above."
+              />
+
+              {rectResult.status === 'solved' && rectResult.solution ? (
+                <RectangleSolutionPanel
+                  solution={rectResult.solution}
+                  inputs={rectInputs}
                 />
               ) : null}
             </div>
