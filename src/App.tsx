@@ -6,12 +6,16 @@ import { PresetBar, type PresetItem } from './components/PresetBar';
 import { RectangleCanvas } from './components/RectangleCanvas';
 import { RectangleSolutionPanel } from './components/RectangleSolutionPanel';
 import { SolutionPanel } from './components/SolutionPanel';
+import { TrapezoidCanvas } from './components/TrapezoidCanvas';
+import { TrapezoidSolutionPanel } from './components/TrapezoidSolutionPanel';
 import { TriangleCanvas } from './components/TriangleCanvas';
 import { ValidationBanner } from './components/ValidationBanner';
 import { solveCircle } from './geometry/circle/solver';
 import type { CircleFieldKey, CircleInputStrings } from './geometry/circle/types';
 import { solveRectangle } from './geometry/rectangle/solver';
 import type { RectangleFieldKey, RectangleInputStrings } from './geometry/rectangle/types';
+import { solveTrapezoid } from './geometry/trapezoid/solver';
+import type { TrapezoidFieldKey, TrapezoidInputStrings } from './geometry/trapezoid/types';
 import { solveTriangle } from './geometry/triangle/solver';
 import type { FieldKey, TriangleInputStrings } from './geometry/triangle/types';
 
@@ -27,6 +31,7 @@ const EMPTY_TRIANGLE: TriangleInputStrings = {
 
 const EMPTY_CIRCLE: CircleInputStrings = { r: '', d: '', C: '' };
 const EMPTY_RECTANGLE: RectangleInputStrings = { w: '', h: '', d: '', P: '' };
+const EMPTY_TRAPEZOID: TrapezoidInputStrings = { a: '', b: '', h: '', c: '', d: '' };
 
 const TRIANGLE_PRESETS: PresetItem<TriangleInputStrings>[] = [
   {
@@ -73,12 +78,20 @@ const RECTANGLE_PRESETS: PresetItem<RectangleInputStrings>[] = [
   { label: 'Invalid Diagonal (w=6, d=5)', values: { w: '6', h: '', d: '5', P: '' } },
 ];
 
+const TRAPEZOID_PRESETS: PresetItem<TrapezoidInputStrings>[] = [
+  { label: 'Bases + Height (a=6, b=10, h=4)', values: { a: '6', b: '10', h: '4', c: '', d: '' } },
+  { label: 'Right Trapezoid (a=6, b=10, h=3, c=3)', values: { a: '6', b: '10', h: '3', c: '3', d: '' } },
+  { label: '4 Sides Isosceles (6, 12, 5, 5)', values: { a: '6', b: '12', h: '', c: '5', d: '5' } },
+  { label: 'Invalid Sides (2, 12, 3, 4)', values: { a: '2', b: '12', h: '', c: '3', d: '4' } },
+];
+
 export function App() {
   const [activeShape, setActiveShape] = useState<ShapeKind>('triangle');
   const [triInputs, setTriInputs] = useState<TriangleInputStrings>(EMPTY_TRIANGLE);
   const [selectedSolutionIdx, setSelectedSolutionIdx] = useState(0);
   const [circleInputs, setCircleInputs] = useState<CircleInputStrings>(EMPTY_CIRCLE);
   const [rectInputs, setRectInputs] = useState<RectangleInputStrings>(EMPTY_RECTANGLE);
+  const [trapInputs, setTrapInputs] = useState<TrapezoidInputStrings>(EMPTY_TRAPEZOID);
 
   const triResult = useMemo(() => solveTriangle(triInputs), [triInputs]);
   const activeIndex =
@@ -87,6 +100,7 @@ export function App() {
 
   const circleResult = useMemo(() => solveCircle(circleInputs), [circleInputs]);
   const rectResult = useMemo(() => solveRectangle(rectInputs), [rectInputs]);
+  const trapResult = useMemo(() => solveTrapezoid(trapInputs), [trapInputs]);
 
   const handleTriFieldChange = (field: FieldKey, value: string) => {
     setTriInputs((prev) => ({ ...prev, [field]: value }));
@@ -99,6 +113,10 @@ export function App() {
 
   const handleRectFieldChange = (field: RectangleFieldKey, value: string) => {
     setRectInputs((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleTrapFieldChange = (field: TrapezoidFieldKey, value: string) => {
+    setTrapInputs((prev) => ({ ...prev, [field]: value }));
   };
 
   return (
@@ -179,7 +197,7 @@ export function App() {
             </div>
           </main>
         </>
-      ) : (
+      ) : activeShape === 'rectangle' ? (
         <>
           <PresetBar
             presets={RECTANGLE_PRESETS}
@@ -207,6 +225,39 @@ export function App() {
                 <RectangleSolutionPanel
                   solution={rectResult.solution}
                   inputs={rectInputs}
+                />
+              ) : null}
+            </div>
+          </main>
+        </>
+      ) : (
+        <>
+          <PresetBar
+            presets={TRAPEZOID_PRESETS}
+            onSelectPreset={setTrapInputs}
+            onClear={() => setTrapInputs(EMPTY_TRAPEZOID)}
+          />
+
+          <main className="workspace-grid">
+            <TrapezoidCanvas
+              inputs={trapInputs}
+              solution={trapResult.solution}
+              error={trapResult.error}
+              onChangeField={handleTrapFieldChange}
+            />
+
+            <div className="results-column">
+              <ValidationBanner
+                error={trapResult.error}
+                hint={trapResult.hint}
+                isEmpty={trapResult.status === 'empty'}
+                emptyText="Enter parallel bases (a, b) and height (h), or all four sides (a, b, c, d) into the trapezoid pills on the left—or pick a preset above."
+              />
+
+              {trapResult.status === 'solved' && trapResult.solution ? (
+                <TrapezoidSolutionPanel
+                  solution={trapResult.solution}
+                  inputs={trapInputs}
                 />
               ) : null}
             </div>

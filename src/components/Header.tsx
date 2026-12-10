@@ -1,4 +1,4 @@
-export type ShapeKind = 'triangle' | 'circle' | 'rectangle';
+export type ShapeKind = 'triangle' | 'circle' | 'rectangle' | 'trapezoid';
 
 interface HeaderProps {
   activeShape: ShapeKind;
@@ -17,6 +17,10 @@ export function Header({ activeShape, onSelectShape }: HeaderProps) {
           ) : activeShape === 'rectangle' ? (
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
               <rect x="4" y="6" width="16" height="12" rx="1.5" />
+            </svg>
+          ) : activeShape === 'trapezoid' ? (
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+              <polygon points="7 6 17 6 21 18 3 18" strokeLinejoin="round" />
             </svg>
           ) : (
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
@@ -55,9 +59,14 @@ export function Header({ activeShape, onSelectShape }: HeaderProps) {
         >
           Rectangle
         </button>
-        <span className="shape-tab upcoming" title="Coming soon">
-          Trapezoid <span className="soon-badge">Soon</span>
-        </span>
+        <button
+          type="button"
+          className={`shape-tab ${activeShape === 'trapezoid' ? 'active' : ''}`}
+          aria-pressed={activeShape === 'trapezoid'}
+          onClick={() => onSelectShape('trapezoid')}
+        >
+          Trapezoid
+        </button>
       </nav>
     </header>
   );
