@@ -1,10 +1,11 @@
-export type RectangleFieldKey = 'w' | 'h' | 'd' | 'P';
+export type RectangleFieldKey = 'w' | 'h' | 'd' | 'P' | 'area';
 
 export interface RectangleInputStrings {
   w: string;
   h: string;
   d: string;
   P: string;
+  area: string;
 }
 
 export interface RectangleWorkedFormula {
@@ -31,6 +32,7 @@ export type RectangleValidationErrorCode =
   | 'NON_POSITIVE_VALUE'
   | 'DIAGONAL_TOO_SHORT'
   | 'PERIMETER_TOO_SMALL'
+  | 'AREA_EXCEEDS_MAX'
   | 'INVALID_RECTANGLE_GEOMETRY'
   | 'INCONSISTENT_INPUTS';
 

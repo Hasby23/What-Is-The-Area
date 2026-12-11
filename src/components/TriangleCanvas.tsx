@@ -12,6 +12,7 @@ import type {
   ValidationError,
 } from '../geometry/triangle/types';
 import { formatNumber } from '../utils/format';
+import { TargetAreaBar } from './TargetAreaBar';
 
 interface TriangleCanvasProps {
   inputs: TriangleInputStrings;
@@ -240,6 +241,13 @@ export function TriangleCanvas({
           );
         })}
       </div>
+
+      <TargetAreaBar
+        value={inputs.area}
+        derivedArea={solution?.area}
+        hasError={errorFields.has('area')}
+        onChange={(val) => onChangeField('area', val)}
+      />
 
       <div className="canvas-footer">
         <span>

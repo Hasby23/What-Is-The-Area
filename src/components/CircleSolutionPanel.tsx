@@ -10,14 +10,16 @@ interface CircleSolutionPanelProps {
   inputs: CircleInputStrings;
 }
 
-const FIELDS: Array<{ key: CircleFieldKey; label: string }> = [
+type CircleDimKey = Exclude<CircleFieldKey, 'area'>;
+
+const FIELDS: Array<{ key: CircleDimKey; label: string }> = [
   { key: 'r', label: 'Radius r' },
   { key: 'd', label: 'Diameter d' },
   { key: 'C', label: 'Circumference C' },
 ];
 
 export function CircleSolutionPanel({ solution, inputs }: CircleSolutionPanelProps) {
-  const valMap: Record<CircleFieldKey, number> = {
+  const valMap: Record<CircleDimKey, number> = {
     r: solution.radius,
     d: solution.diameter,
     C: solution.circumference,

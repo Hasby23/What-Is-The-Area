@@ -7,7 +7,7 @@ import type {
   TrapezoidWorkedFormula,
 } from './types';
 
-const FIELD_KEYS: TrapezoidFieldKey[] = ['a', 'b', 'h', 'c', 'd'];
+const FIELD_KEYS: TrapezoidFieldKey[] = ['a', 'b', 'h', 'c', 'd', 'area'];
 const STRICT_TOLERANCE = 1e-3;
 
 const FIELD_LABELS: Record<TrapezoidFieldKey, string> = {
@@ -16,6 +16,7 @@ const FIELD_LABELS: Record<TrapezoidFieldKey, string> = {
   h: 'Height (h)',
   c: 'Left leg (c)',
   d: 'Right leg (d)',
+  area: 'Target Area',
 };
 
 function classifyTrapezoid(
@@ -81,11 +82,17 @@ export function solveTrapezoid(inputs: TrapezoidInputStrings): TrapezoidSolveRes
     parsed.b !== undefined &&
     parsed.c !== undefined &&
     parsed.d !== undefined;
+  const hasAreaAB = parsed.area !== undefined && parsed.a !== undefined && parsed.b !== undefined;
+  const hasAreaAH = parsed.area !== undefined && parsed.a !== undefined && parsed.h !== undefined;
+  const hasAreaBH = parsed.area !== undefined && parsed.b !== undefined && parsed.h !== undefined;
 
-  if (!hasABH && !has4Sides) {
+  if (!hasABH && !has4Sides && !hasAreaAB && !hasAreaAH && !hasAreaBH) {
     return {
       status: 'underdetermined',
-      hint: 'Enter top base a, bottom base b, and height h (or all 4 sides a, b, c, d) to calculate the area.',
+      hint:
+        parsed.area !== undefined
+          ? 'Enter any two of top base a, bottom base b, and height h along with Area to solve the missing dimension.'
+          : 'Enter top base a, bottom base b, and height h (or all 4 sides a, b, c, d) to calculate the area.',
     };
   }
 
@@ -98,10 +105,61 @@ export function solveTrapezoid(inputs: TrapezoidInputStrings): TrapezoidSolveRes
   let hasUniqueShape = true;
   const formulas: TrapezoidWorkedFormula[] = [];
 
-  if (hasABH) {
-    a = parsed.a!;
-    b = parsed.b!;
-    h = parsed.h!;
+  if (hasABH || hasAreaAB || hasAreaAH || hasAreaBH) {
+    const reverseSteps: string[] = [];
+    let isReverse = false;
+
+    if (hasABH) {
+      a = parsed.a!;
+      b = parsed.b!;
+      h = parsed.h!;
+    } else if (hasAreaAB) {
+      isReverse = true;
+      a = parsed.a!;
+      b = parsed.b!;
+      h = (2 * parsed.area!) / (a + b);
+      reverseSteps.push(
+        `Height h = (2 × Area) / (a + b) = (2 × ${formatNumber(parsed.area!)}) / (${formatNumber(a)} + ${formatNumber(b)}) = ${formatNumber(h)}`,
+      );
+    } else if (hasAreaAH) {
+      isReverse = true;
+      a = parsed.a!;
+      h = parsed.h!;
+      b = (2 * parsed.area!) / h - a;
+      if (b <= 0) {
+        return {
+          status: 'invalid',
+          error: {
+            code: 'AREA_TOO_SMALL',
+            title: 'Area too small for base and height',
+            details: `With top base a = ${formatNumber(a)} and height h = ${formatNumber(h)}, Area (${formatNumber(parsed.area!)}) must be strictly greater than ½ × a × h = ${formatNumber(0.5 * a * h)} so bottom base b > 0.`,
+            fields: ['area', 'a', 'h'],
+          },
+        };
+      }
+      reverseSteps.push(
+        `Bottom base b = (2 × Area / h) − a = (${formatNumber(2 * parsed.area!)} / ${formatNumber(h)}) − ${formatNumber(a)} = ${formatNumber(b)}`,
+      );
+    } else {
+      isReverse = true;
+      b = parsed.b!;
+      h = parsed.h!;
+      a = (2 * parsed.area!) / h - b;
+      if (a <= 0) {
+        return {
+          status: 'invalid',
+          error: {
+            code: 'AREA_TOO_SMALL',
+            title: 'Area too small for base and height',
+            details: `With bottom base b = ${formatNumber(b)} and height h = ${formatNumber(h)}, Area (${formatNumber(parsed.area!)}) must be strictly greater than ½ × b × h = ${formatNumber(0.5 * b * h)} so top base a > 0.`,
+            fields: ['area', 'b', 'h'],
+          },
+        };
+      }
+      reverseSteps.push(
+        `Top base a = (2 × Area / h) − b = (${formatNumber(2 * parsed.area!)} / ${formatNumber(h)}) − ${formatNumber(b)} = ${formatNumber(a)}`,
+      );
+    }
 
     if (parsed.c !== undefined) {
       if (parsed.c < h - 1e-6 * Math.max(1, h)) {
@@ -136,7 +194,6 @@ export function solveTrapezoid(inputs: TrapezoidInputStrings): TrapezoidSolveRes
       topOffsetX = b - a - rightDx;
       c = Math.hypot(topOffsetX, h);
     } else {
-      // Only a, b, h: Area is exact; render symmetric representative shape
       hasUniqueShape = false;
       topOffsetX = (b - a) / 2;
       const leg = Math.hypot(topOffsetX, h);
@@ -145,17 +202,31 @@ export function solveTrapezoid(inputs: TrapezoidInputStrings): TrapezoidSolveRes
     }
 
     const area = ((a + b) / 2) * h;
-    formulas.push({
-      id: 'trap-area',
-      title: 'Trapezoid Area Formula',
-      badge: 'Bases (a, b) + Height (h)',
-      expression: 'Area = ½ × (a + b) × h',
-      steps: [
-        `Average base = (${formatNumber(a)} + ${formatNumber(b)}) / 2 = ${formatNumber((a + b) / 2)}`,
-        `Area = ${formatNumber((a + b) / 2)} × ${formatNumber(h)} = ${formatNumber(area)}`,
-      ],
-      result: area,
-    });
+    formulas.push(
+      isReverse
+        ? {
+            id: 'trap-reverse-area',
+            title: 'Reverse Solve from Area',
+            badge: 'From Target Area',
+            expression: 'Area = ½ × (a + b) × h',
+            steps: [
+              ...reverseSteps,
+              `Verify: ½ × (${formatNumber(a)} + ${formatNumber(b)}) × ${formatNumber(h)} = ${formatNumber(area)}`,
+            ],
+            result: area,
+          }
+        : {
+            id: 'trap-area',
+            title: 'Trapezoid Area Formula',
+            badge: 'Bases (a, b) + Height (h)',
+            expression: 'Area = ½ × (a + b) × h',
+            steps: [
+              `Average base = (${formatNumber(a)} + ${formatNumber(b)}) / 2 = ${formatNumber((a + b) / 2)}`,
+              `Area = ${formatNumber((a + b) / 2)} × ${formatNumber(h)} = ${formatNumber(area)}`,
+            ],
+            result: area,
+          },
+    );
   } else {
     // 4 sides: a, b, c, d
     a = parsed.a!;
@@ -167,7 +238,7 @@ export function solveTrapezoid(inputs: TrapezoidInputStrings): TrapezoidSolveRes
     if (diff <= 1e-9 * Math.max(a, b)) {
       return {
         status: 'underdetermined',
-        hint: 'When bases a and b are equal, the shape is a parallelogram — enter height h to calculate the area.',
+        hint: 'When bases a and b are equal, the shape is a parallelogram — enter height h (or Area) to solve.',
       };
     }
 
@@ -209,24 +280,23 @@ export function solveTrapezoid(inputs: TrapezoidInputStrings): TrapezoidSolveRes
   const area = ((a + b) / 2) * h;
   const perimeter = a + b + c + d;
 
-  // Strict ±0.001 consistency check when all 5 fields are entered
-  if (enteredKeys.length > 4 || (hasABH && parsed.c !== undefined && parsed.d !== undefined)) {
-    const expectedMap: Record<TrapezoidFieldKey, number> = { a, b, h, c, d };
-    for (const key of enteredKeys) {
-      const entered = parsed[key]!;
-      const expected = expectedMap[key];
-      const tol = STRICT_TOLERANCE * Math.max(1, expected);
-      if (Math.abs(entered - expected) > tol) {
-        return {
-          status: 'invalid',
-          error: {
-            code: 'INCONSISTENT_INPUTS',
-            title: 'Conflicting trapezoid measurements',
-            details: `Entered ${key} = ${formatNumber(entered)}, but the other constraints require ${key} = ${formatNumber(expected)} (tolerance ±${STRICT_TOLERANCE}).`,
-            fields: [key],
-          },
-        };
-      }
+  // Strict ±0.001 consistency check when overdetermined
+  const expectedMap: Record<TrapezoidFieldKey, number> = { a, b, h, c, d, area };
+  for (const key of enteredKeys) {
+    const entered = parsed[key]!;
+    const expected = expectedMap[key];
+    const tol = STRICT_TOLERANCE * Math.max(1, expected);
+    if (Math.abs(entered - expected) > tol) {
+      const keyName = key === 'area' ? 'Area' : key;
+      return {
+        status: 'invalid',
+        error: {
+          code: 'INCONSISTENT_INPUTS',
+          title: 'Conflicting trapezoid measurements',
+          details: `Entered ${keyName} = ${formatNumber(entered)}, but the other constraints require ${keyName} = ${formatNumber(expected)} (tolerance ±${STRICT_TOLERANCE}).`,
+          fields: [key],
+        },
+      };
     }
   }
 

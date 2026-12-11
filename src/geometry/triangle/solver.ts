@@ -196,12 +196,40 @@ function buildSolution(
   };
 }
 
-function solveBaseAndHeightOnly(c: number, h: number): TriangleSolution {
+function buildReverseAreaFormula(
+  badge: string,
+  expression: string,
+  steps: string[],
+  result: number,
+): WorkedFormula {
+  return {
+    id: `reverse-area-${badge}`,
+    method: 'reverse-area',
+    title: 'Reverse Solve from Area',
+    badge,
+    expression,
+    steps,
+    result,
+  };
+}
+
+function solveBaseAndHeightOnly(
+  c: number,
+  h: number,
+  reverseNote?: { badge: string; expression: string; step: string },
+): TriangleSolution {
   const leg = Math.hypot(c / 2, h);
   const baseAngle = radToDeg(Math.atan2(h, c / 2));
   const sides: TriangleSides = { a: leg, b: leg, c };
   const angles: TriangleAngles = { A: baseAngle, B: baseAngle, C: 180 - 2 * baseAngle };
-  const primary = buildBaseHeightFormula(c, h);
+  const primary = reverseNote
+    ? buildReverseAreaFormula(
+        reverseNote.badge,
+        reverseNote.expression,
+        [reverseNote.step, `Verify: ½ × ${formatNumber(c)} × ${formatNumber(h)} = ${formatNumber(0.5 * c * h)}`],
+        0.5 * c * h,
+      )
+    : buildBaseHeightFormula(c, h);
 
   return buildSolution('base-height-only', sides, angles, primary, {
     hasUniqueShape: false,
@@ -561,6 +589,7 @@ function findConflict(
   enteredSides: Partial<Record<SideKey, number>>,
   enteredAngles: Partial<Record<AngleKey, number>>,
   enteredHeight?: number,
+  enteredArea?: number,
 ): { field: FieldKey; entered: number; expected: number; unit: string } | null {
   for (const sKey of SIDE_KEYS) {
     const val = enteredSides[sKey];
@@ -588,6 +617,13 @@ function findConflict(
       return { field: 'h', entered: enteredHeight, expected, unit: '' };
     }
   }
+  if (enteredArea !== undefined) {
+    const expected = solution.area;
+    const tol = STRICT_TOLERANCE * Math.max(1, expected);
+    if (Math.abs(enteredArea - expected) > tol) {
+      return { field: 'area', entered: enteredArea, expected, unit: '' };
+    }
+  }
   return null;
 }
 
@@ -595,6 +631,7 @@ export function solveTriangle(inputs: TriangleInputStrings): TriangleSolveResult
   const parsedSides: Partial<Record<SideKey, number>> = {};
   const parsedAngles: Partial<Record<AngleKey, number>> = {};
   let parsedHeight: number | undefined;
+  let parsedArea: number | undefined;
   const invalidNumberFields: FieldKey[] = [];
 
   for (const key of SIDE_KEYS) {
@@ -615,6 +652,11 @@ export function solveTriangle(inputs: TriangleInputStrings): TriangleSolveResult
   if (rawHeight !== null) {
     if (Number.isNaN(rawHeight)) invalidNumberFields.push('h');
     else parsedHeight = rawHeight;
+  }
+  const rawArea = parseOptionalNumber(inputs.area);
+  if (rawArea !== null) {
+    if (Number.isNaN(rawArea)) invalidNumberFields.push('area');
+    else parsedArea = rawArea;
   }
 
   if (invalidNumberFields.length > 0) {
@@ -660,6 +702,20 @@ export function solveTriangle(inputs: TriangleInputStrings): TriangleSolveResult
     };
   }
 
+  if (parsedArea !== undefined && parsedArea <= 0) {
+    return {
+      status: 'invalid',
+      error: {
+        code: 'NON_POSITIVE_AREA',
+        title: 'Target Area must be positive',
+        details: 'Triangle Area must be greater than 0.',
+        fields: ['area'],
+      },
+      solutions: [],
+      isAmbiguousSsa: false,
+    };
+  }
+
   const badAngles = ANGLE_KEYS.filter(
     (k) => parsedAngles[k] !== undefined && (parsedAngles[k]! <= 0 || parsedAngles[k]! >= 180),
   );
@@ -680,6 +736,7 @@ export function solveTriangle(inputs: TriangleInputStrings): TriangleSolveResult
   const enteredSideKeys = SIDE_KEYS.filter((k) => parsedSides[k] !== undefined);
   const enteredAngleKeys = ANGLE_KEYS.filter((k) => parsedAngles[k] !== undefined);
   const hasHeight = parsedHeight !== undefined;
+  const hasArea = parsedArea !== undefined;
 
   if (enteredAngleKeys.length === 2) {
     const [k1, k2] = enteredAngleKeys;
@@ -743,14 +800,14 @@ export function solveTriangle(inputs: TriangleInputStrings): TriangleSolveResult
   }
 
   const baseCount = enteredSideKeys.length + enteredAngleKeys.length;
-  const totalCount = baseCount + (hasHeight ? 1 : 0);
+  const totalCount = baseCount + (hasHeight ? 1 : 0) + (hasArea ? 1 : 0);
 
   if (totalCount === 0) {
     return { status: 'empty', solutions: [], isAmbiguousSsa: false };
   }
 
   // Special case: Base c + Height h alone is enough to compute Area = 1/2 * c * h!
-  if (hasHeight && parsedSides.c !== undefined && baseCount === 1) {
+  if (hasHeight && parsedSides.c !== undefined && baseCount === 1 && !hasArea) {
     return {
       status: 'solved',
       solutions: [solveBaseAndHeightOnly(parsedSides.c, parsedHeight!)],
@@ -758,19 +815,59 @@ export function solveTriangle(inputs: TriangleInputStrings): TriangleSolveResult
     };
   }
 
-  if (enteredSideKeys.length === 0 && !hasHeight) {
+  // Reverse special cases: Area + c alone, or Area + h alone
+  if (hasArea && !hasHeight && parsedSides.c !== undefined && baseCount === 1) {
+    const hVal = (2 * parsedArea!) / parsedSides.c;
+    return {
+      status: 'solved',
+      solutions: [
+        solveBaseAndHeightOnly(parsedSides.c, hVal, {
+          badge: 'Area + Base (c)',
+          expression: 'h = (2 × Area) / c',
+          step: `Height h = (2 × ${formatNumber(parsedArea!)}) / ${formatNumber(parsedSides.c)} = ${formatNumber(hVal)}`,
+        }),
+      ],
+      isAmbiguousSsa: false,
+    };
+  }
+
+  if (hasArea && hasHeight && baseCount === 0) {
+    const cVal = (2 * parsedArea!) / parsedHeight!;
+    return {
+      status: 'solved',
+      solutions: [
+        solveBaseAndHeightOnly(cVal, parsedHeight!, {
+          badge: 'Area + Height (h)',
+          expression: 'c = (2 × Area) / h',
+          step: `Base c = (2 × ${formatNumber(parsedArea!)}) / ${formatNumber(parsedHeight!)} = ${formatNumber(cVal)}`,
+        }),
+      ],
+      isAmbiguousSsa: false,
+    };
+  }
+
+  if (hasArea && baseCount === 0 && !hasHeight) {
     return {
       status: 'underdetermined',
-      hint: 'Angles alone define the triangle’s shape, not its size — enter at least one side length (or height h) to calculate the area.',
+      hint: 'Target Area alone leaves the triangle’s shape flexible — enter base c, height h, 2 sides, 1 side + 1 angle, or 2 angles to solve.',
       solutions: [],
       isAmbiguousSsa: false,
     };
   }
 
-  if (enteredSideKeys.length === 0 && hasHeight && enteredAngleKeys.length < 2) {
+  if (enteredSideKeys.length === 0 && !hasHeight && !hasArea) {
     return {
       status: 'underdetermined',
-      hint: 'Enter base side c (for Area = ½ × c × h) or at least 2 angles along with height h to solve the triangle.',
+      hint: 'Angles alone define the triangle’s shape, not its size — enter at least one side length, height h, or Target Area to calculate.',
+      solutions: [],
+      isAmbiguousSsa: false,
+    };
+  }
+
+  if (enteredSideKeys.length === 0 && hasHeight && !hasArea && enteredAngleKeys.length < 2) {
+    return {
+      status: 'underdetermined',
+      hint: 'Enter base side c, Target Area, or at least 2 angles along with height h to solve the triangle.',
       solutions: [],
       isAmbiguousSsa: false,
     };
@@ -779,7 +876,7 @@ export function solveTriangle(inputs: TriangleInputStrings): TriangleSolveResult
   if (totalCount < 3) {
     return {
       status: 'underdetermined',
-      hint: `Enter ${3 - totalCount} more ${3 - totalCount === 1 ? 'value' : 'values'} (or enter base c + height h) to solve the triangle.`,
+      hint: `Enter ${3 - totalCount} more ${3 - totalCount === 1 ? 'value' : 'values'} (or enter base c + height h, Area + c, or Area + h) to solve the triangle.`,
       solutions: [],
       isAmbiguousSsa: false,
     };
@@ -984,21 +1081,217 @@ export function solveTriangle(inputs: TriangleInputStrings): TriangleSolveResult
         label: rawPairs.length > 1 ? `Triangle ${idx + 1}` : undefined,
       }),
     );
+  } else if (hasArea && hasHeight && parsedSides.c === undefined && baseCount === 1) {
+    // Area + h + 1 other side/angle
+    const cVal = (2 * parsedArea!) / parsedHeight!;
+    const otherSide = enteredSideKeys[0] as 'a' | 'b' | undefined;
+    const otherAngle = enteredAngleKeys[0];
+    const bhRes = solveWithBaseAndHeight(
+      cVal,
+      parsedHeight!,
+      otherSide,
+      otherSide ? parsedSides[otherSide] : undefined,
+      otherAngle,
+      otherAngle ? parsedAngles[otherAngle] : undefined,
+    );
+    if (bhRes.error) {
+      return {
+        status: 'invalid',
+        error: { code: 'HEIGHT_IMPOSSIBLE', ...bhRes.error },
+        solutions: [],
+        isAmbiguousSsa: false,
+      };
+    }
+    candidates = bhRes.solutions;
+  } else if (hasArea && !hasHeight && parsedSides.c !== undefined && baseCount === 2) {
+    // Area + c + 1 other side/angle
+    const hVal = (2 * parsedArea!) / parsedSides.c;
+    const otherSide = enteredSideKeys.find((k): k is 'a' | 'b' => k !== 'c');
+    const otherAngle = enteredAngleKeys[0];
+    const bhRes = solveWithBaseAndHeight(
+      parsedSides.c,
+      hVal,
+      otherSide,
+      otherSide ? parsedSides[otherSide] : undefined,
+      otherAngle,
+      otherAngle ? parsedAngles[otherAngle] : undefined,
+    );
+    if (bhRes.error) {
+      return {
+        status: 'invalid',
+        error: { code: 'HEIGHT_IMPOSSIBLE', ...bhRes.error },
+        solutions: [],
+        isAmbiguousSsa: false,
+      };
+    }
+    candidates = bhRes.solutions;
+  } else if (hasArea && enteredSideKeys.length === 2 && enteredAngleKeys.length === 0) {
+    // Area + 2 sides (s1, s2)
+    const [s1, s2] = enteredSideKeys;
+    const v1 = parsedSides[s1]!;
+    const v2 = parsedSides[s2]!;
+    const incAngleKey = oppositeAngleKey(thirdSideKey(s1, s2));
+    const sinTheta = (2 * parsedArea!) / (v1 * v2);
+    const maxArea = 0.5 * v1 * v2;
+
+    if (sinTheta > 1 + 1e-6) {
+      return {
+        status: 'invalid',
+        error: {
+          code: 'AREA_EXCEEDS_MAX',
+          title: 'Area exceeds geometric maximum',
+          details: `With sides ${s1} = ${formatNumber(v1)} and ${s2} = ${formatNumber(v2)}, the maximum possible area (at 90°) is ½ × ${formatNumber(v1)} × ${formatNumber(v2)} = ${formatNumber(maxArea)}, which is less than Area = ${formatNumber(parsedArea!)}.`,
+          fields: ['area', s1, s2],
+        },
+        solutions: [],
+        isAmbiguousSsa: false,
+      };
+    }
+
+    const clampedSin = Math.min(1, sinTheta);
+    const acute = radToDeg(Math.asin(clampedSin));
+    const obtuse = 180 - acute;
+
+    if (Math.abs(acute - 90) <= 0.01) {
+      const rev = buildReverseAreaFormula(
+        `Area + ${s1}, ${s2}`,
+        `sin(${incAngleKey}) = (2 × Area) / (${s1} × ${s2})`,
+        [`sin(${incAngleKey}) = ${formatNumber(clampedSin)} → ${incAngleKey} = 90°`],
+        parsedArea!,
+      );
+      candidates = [solveSAS(s1, v1, s2, v2, incAngleKey, 90, { id: 'area-2s-right', extraFormula: rev })];
+    } else {
+      const rev1 = buildReverseAreaFormula(
+        `Area + ${s1}, ${s2} (Acute)`,
+        `sin(${incAngleKey}) = (2 × Area) / (${s1} × ${s2})`,
+        [`sin(${incAngleKey}) = ${formatNumber(clampedSin)} → ${incAngleKey} = ${formatNumber(acute)}°`],
+        parsedArea!,
+      );
+      const rev2 = buildReverseAreaFormula(
+        `Area + ${s1}, ${s2} (Obtuse)`,
+        `sin(${incAngleKey}) = (2 × Area) / (${s1} × ${s2})`,
+        [`sin(${incAngleKey}) = ${formatNumber(clampedSin)} → ${incAngleKey} = 180° − ${formatNumber(acute)}° = ${formatNumber(obtuse)}°`],
+        parsedArea!,
+      );
+      candidates = [
+        solveSAS(s1, v1, s2, v2, incAngleKey, acute, {
+          id: 'area-2s-1',
+          label: `Triangle 1 (Acute ${incAngleKey})`,
+          extraFormula: rev1,
+        }),
+        solveSAS(s1, v1, s2, v2, incAngleKey, obtuse, {
+          id: 'area-2s-2',
+          label: `Triangle 2 (Obtuse ${incAngleKey})`,
+          extraFormula: rev2,
+        }),
+      ];
+    }
+  } else if (hasArea && enteredSideKeys.length === 1 && enteredAngleKeys.length === 1) {
+    // Area + 1 side + 1 angle
+    const sKey = enteredSideKeys[0];
+    const sVal = parsedSides[sKey]!;
+    const aKey = enteredAngleKeys[0];
+    const aVal = parsedAngles[aKey]!;
+
+    if (aKey !== oppositeAngleKey(sKey)) {
+      // Adjacent angle: Area = 1/2 * s1 * s2 * sin(aKey)
+      const [other1, other2] = SIDE_KEYS.filter((k) => k !== sKey);
+      const s2Key = oppositeAngleKey(other1) === aKey ? other2 : other1;
+      const s2Val = (2 * parsedArea!) / (sVal * Math.sin(degToRad(aVal)));
+      const rev = buildReverseAreaFormula(
+        `Area + ${sKey}, ${aKey}`,
+        `${s2Key} = (2 × Area) / (${sKey} × sin(${aKey}))`,
+        [`${s2Key} = (2 × ${formatNumber(parsedArea!)}) / (${formatNumber(sVal)} × sin(${formatNumber(aVal)}°)) = ${formatNumber(s2Val)}`],
+        parsedArea!,
+      );
+      candidates = [solveSAS(sKey, sVal, s2Key, s2Val, aKey, aVal, { id: 'area-sa-adj', extraFormula: rev })];
+    } else {
+      // Opposite angle: aKey === oppositeAngleKey(sKey)
+      const halfAng = degToRad(aVal / 2);
+      const maxArea = (sVal * sVal) / (4 * Math.tan(halfAng));
+      if (parsedArea! > maxArea + 1e-6 * Math.max(1, maxArea)) {
+        return {
+          status: 'invalid',
+          error: {
+            code: 'AREA_EXCEEDS_MAX',
+            title: 'Area exceeds geometric maximum',
+            details: `With side ${sKey} = ${formatNumber(sVal)} and opposite angle ${aKey} = ${formatNumber(aVal)}°, the maximum possible area (isosceles) is ${formatNumber(maxArea)}, which is less than Area = ${formatNumber(parsedArea!)}.`,
+            fields: ['area', sKey, aKey],
+          },
+          solutions: [],
+          isAmbiguousSsa: false,
+        };
+      }
+      const rad = degToRad(aVal);
+      const term = 4 * parsedArea!;
+      const sumSq = sVal * sVal + term / Math.tan(rad) + term / Math.sin(rad);
+      const diffSq = Math.max(0, sVal * sVal - term * Math.tan(halfAng));
+      const legA = (Math.sqrt(sumSq) + Math.sqrt(diffSq)) / 2;
+      const legB = (Math.sqrt(sumSq) - Math.sqrt(diffSq)) / 2;
+      const [o1, o2] = SIDE_KEYS.filter((k) => k !== sKey);
+      const rev = buildReverseAreaFormula(
+        `Area + ${sKey}, ${aKey}`,
+        `${o1}·${o2} = 2·Area / sin(${aKey})`,
+        [`Solved adjacent sides: ${o1} = ${formatNumber(legA)}, ${o2} = ${formatNumber(legB)}`],
+        parsedArea!,
+      );
+
+      if (Math.abs(legA - legB) <= 1e-5 * Math.max(1, legA)) {
+        candidates = [solveSAS(o1, legA, o2, legB, aKey, aVal, { id: 'area-sa-opp-iso', extraFormula: rev })];
+      } else {
+        candidates = [
+          solveSAS(o1, legA, o2, legB, aKey, aVal, {
+            id: 'area-sa-opp-1',
+            label: `Triangle 1 (${o1} ≥ ${o2})`,
+            extraFormula: rev,
+          }),
+          solveSAS(o1, legB, o2, legA, aKey, aVal, {
+            id: 'area-sa-opp-2',
+            label: `Triangle 2 (${o2} ≥ ${o1})`,
+            extraFormula: rev,
+          }),
+        ];
+      }
+    }
+  } else if (hasArea && enteredSideKeys.length === 0 && enteredAngleKeys.length >= 2) {
+    // Area + 2 or 3 angles (AAA + Area)
+    const [k1, k2] = enteredAngleKeys;
+    const k3 = thirdAngleKey(k1, k2);
+    const fullAngles: TriangleAngles = { A: 0, B: 0, C: 0 };
+    fullAngles[k1] = parsedAngles[k1]!;
+    fullAngles[k2] = parsedAngles[k2]!;
+    fullAngles[k3] = 180 - fullAngles[k1] - fullAngles[k2];
+
+    const aVal = Math.sqrt(
+      (2 * parsedArea! * Math.sin(degToRad(fullAngles.A))) /
+        (Math.sin(degToRad(fullAngles.B)) * Math.sin(degToRad(fullAngles.C))),
+    );
+    const rev = buildReverseAreaFormula(
+      'Area + Angles (AAA)',
+      'a = √(2·Area·sin(A) / (sin(B)·sin(C)))',
+      [
+        `Angles: A = ${formatNumber(fullAngles.A)}°, B = ${formatNumber(fullAngles.B)}°, C = ${formatNumber(fullAngles.C)}°`,
+        `Side a = ${formatNumber(aVal)}`,
+      ],
+      parsedArea!,
+    );
+    candidates = [solveAASorASA('a', aVal, fullAngles, { id: 'area-aaa', extraFormula: rev })];
   }
 
-  // Strictly validate all entered constraints against candidates (handles 4-7 inputs)
-  if (totalCount > 3 || (baseCount >= 3 && hasHeight)) {
+  // Strictly validate all entered constraints against candidates (handles overdetermined inputs)
+  if (totalCount > 3 || (baseCount >= 3 && (hasHeight || hasArea))) {
     const matching = candidates.filter(
-      (cand) => findConflict(cand, parsedSides, parsedAngles, parsedHeight) === null,
+      (cand) => findConflict(cand, parsedSides, parsedAngles, parsedHeight, parsedArea) === null,
     );
     if (matching.length === 0) {
-      const conflict = findConflict(candidates[0], parsedSides, parsedAngles, parsedHeight)!;
+      const conflict = findConflict(candidates[0], parsedSides, parsedAngles, parsedHeight, parsedArea)!;
+      const conflictName = conflict.field === 'area' ? 'Area' : conflict.field;
       return {
         status: 'invalid',
         error: {
           code: 'INCONSISTENT_INPUTS',
           title: 'Conflicting triangle measurements',
-          details: `Entered ${conflict.field} = ${formatNumber(conflict.entered)}${conflict.unit}, but the other constraints require ${conflict.field} = ${formatNumber(conflict.expected)}${conflict.unit} (tolerance ±${STRICT_TOLERANCE}).`,
+          details: `Entered ${conflictName} = ${formatNumber(conflict.entered)}${conflict.unit}, but the other constraints require ${conflictName} = ${formatNumber(conflict.expected)}${conflict.unit} (tolerance ±${STRICT_TOLERANCE}).`,
           fields: [conflict.field],
         },
         solutions: [],

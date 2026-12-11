@@ -6,6 +6,7 @@ import type {
   RectangleValidationError,
 } from '../geometry/rectangle/types';
 import { formatNumber } from '../utils/format';
+import { TargetAreaBar } from './TargetAreaBar';
 
 interface RectangleCanvasProps {
   inputs: RectangleInputStrings;
@@ -14,9 +15,11 @@ interface RectangleCanvasProps {
   onChangeField: (field: RectangleFieldKey, value: string) => void;
 }
 
+type RectangleDiagramFieldKey = Exclude<RectangleFieldKey, 'area'>;
+
 const DEFAULT_W = 8;
 const DEFAULT_H = 5;
-const FIELD_ORDER: RectangleFieldKey[] = ['w', 'h', 'd', 'P'];
+const FIELD_ORDER: RectangleDiagramFieldKey[] = ['w', 'h', 'd', 'P'];
 
 export function RectangleCanvas({
   inputs,
@@ -41,7 +44,7 @@ export function RectangleCanvas({
   const right = left + rectW;
   const bottom = top + rectH;
 
-  const pillCoords: Record<RectangleFieldKey, { x: number; y: number }> = {
+  const pillCoords: Record<RectangleDiagramFieldKey, { x: number; y: number }> = {
     w: { x: SVG_WIDTH / 2, y: Math.min(SVG_HEIGHT - 28, bottom + 30) },
     h: { x: Math.min(SVG_WIDTH - 58, right + 54), y: SVG_HEIGHT / 2 },
     d: { x: SVG_WIDTH / 2 - 14, y: SVG_HEIGHT / 2 - 14 },
@@ -198,6 +201,13 @@ export function RectangleCanvas({
           );
         })}
       </div>
+
+      <TargetAreaBar
+        value={inputs.area}
+        derivedArea={solution?.area}
+        hasError={errorFields.has('area')}
+        onChange={(val) => onChangeField('area', val)}
+      />
 
       <div className="canvas-footer">
         <span>

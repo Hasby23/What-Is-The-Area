@@ -7,7 +7,7 @@ import type {
   RectangleWorkedFormula,
 } from './types';
 
-const FIELD_KEYS: RectangleFieldKey[] = ['w', 'h', 'd', 'P'];
+const FIELD_KEYS: RectangleFieldKey[] = ['w', 'h', 'd', 'P', 'area'];
 const STRICT_TOLERANCE = 1e-3;
 
 const FIELD_LABELS: Record<RectangleFieldKey, string> = {
@@ -15,6 +15,7 @@ const FIELD_LABELS: Record<RectangleFieldKey, string> = {
   h: 'Height (h)',
   d: 'Diagonal (d)',
   P: 'Perimeter (P)',
+  area: 'Target Area',
 };
 
 export function solveRectangle(inputs: RectangleInputStrings): RectangleSolveResult {
@@ -62,7 +63,10 @@ export function solveRectangle(inputs: RectangleInputStrings): RectangleSolveRes
   if (enteredKeys.length < 2) {
     return {
       status: 'underdetermined',
-      hint: 'Enter at least 2 values (for example, width w and height h, or width w and diagonal d) to solve the rectangle.',
+      hint:
+        parsed.area !== undefined
+          ? 'Area alone leaves width and height flexible — enter one more value (width w, height h, diagonal d, or perimeter P) to solve the rectangle.'
+          : 'Enter at least 2 values (for example, width w and height h, or Area and width w) to solve the rectangle.',
     };
   }
 
@@ -70,6 +74,7 @@ export function solveRectangle(inputs: RectangleInputStrings): RectangleSolveRes
   let height: number;
   const derivationSteps: string[] = [];
   let badge = 'Width × Height';
+  let isReverse = false;
 
   if (parsed.w !== undefined && parsed.h !== undefined) {
     width = parsed.w;
@@ -146,10 +151,9 @@ export function solveRectangle(inputs: RectangleInputStrings): RectangleSolveRes
     derivationSteps.push(
       `Width w = (P / 2) − h = (${formatNumber(parsed.P)} / 2) − ${formatNumber(height)} = ${formatNumber(width)}`,
     );
-  } else {
-    // d and P
-    const d = parsed.d!;
-    const P = parsed.P!;
+  } else if (parsed.d !== undefined && parsed.P !== undefined) {
+    const d = parsed.d;
+    const P = parsed.P;
     const semi = P / 2;
     const minDiag = semi / Math.SQRT2;
     if (d >= semi - 1e-9 || d < minDiag - 1e-6 * Math.max(1, minDiag)) {
@@ -170,6 +174,71 @@ export function solveRectangle(inputs: RectangleInputStrings): RectangleSolveRes
     derivationSteps.push(
       `w + h = P / 2 = ${formatNumber(semi)},  w = ${formatNumber(width)},  h = ${formatNumber(height)}`,
     );
+  } else if (parsed.area !== undefined && parsed.w !== undefined) {
+    isReverse = true;
+    width = parsed.w;
+    height = parsed.area / width;
+    badge = 'Area + Width';
+    derivationSteps.push(
+      `Height h = Area / w = ${formatNumber(parsed.area)} / ${formatNumber(width)} = ${formatNumber(height)}`,
+    );
+  } else if (parsed.area !== undefined && parsed.h !== undefined) {
+    isReverse = true;
+    height = parsed.h;
+    width = parsed.area / height;
+    badge = 'Area + Height';
+    derivationSteps.push(
+      `Width w = Area / h = ${formatNumber(parsed.area)} / ${formatNumber(height)} = ${formatNumber(width)}`,
+    );
+  } else if (parsed.area !== undefined && parsed.P !== undefined) {
+    isReverse = true;
+    const semi = parsed.P / 2;
+    const maxArea = (semi / 2) * (semi / 2);
+    if (parsed.area > maxArea + 1e-6 * Math.max(1, maxArea)) {
+      return {
+        status: 'invalid',
+        error: {
+          code: 'AREA_EXCEEDS_MAX',
+          title: 'Area exceeds maximum for perimeter',
+          details: `For perimeter P = ${formatNumber(parsed.P)}, the maximum possible area (a square) is ${formatNumber(maxArea)}, which is less than Area = ${formatNumber(parsed.area)}.`,
+          fields: ['area', 'P'],
+        },
+      };
+    }
+    const disc = Math.sqrt(Math.max(0, semi * semi - 4 * parsed.area));
+    width = (semi + disc) / 2;
+    height = (semi - disc) / 2;
+    badge = 'Area + Perimeter';
+    derivationSteps.push(
+      `Solve t² − (P/2)t + Area = 0 → t² − ${formatNumber(semi)}t + ${formatNumber(parsed.area)} = 0`,
+      `Width w = ${formatNumber(width)},  Height h = ${formatNumber(height)}`,
+    );
+  } else {
+    // area + d
+    isReverse = true;
+    const d = parsed.d!;
+    const areaVal = parsed.area!;
+    const maxArea = (d * d) / 2;
+    if (areaVal > maxArea + 1e-6 * Math.max(1, maxArea)) {
+      return {
+        status: 'invalid',
+        error: {
+          code: 'AREA_EXCEEDS_MAX',
+          title: 'Area exceeds maximum for diagonal',
+          details: `For diagonal d = ${formatNumber(d)}, the maximum possible area (a square) is d²/2 = ${formatNumber(maxArea)}, which is less than Area = ${formatNumber(areaVal)}.`,
+          fields: ['area', 'd'],
+        },
+      };
+    }
+    const sum = Math.sqrt(d * d + 2 * areaVal);
+    const diff = Math.sqrt(Math.max(0, d * d - 2 * areaVal));
+    width = (sum + diff) / 2;
+    height = (sum - diff) / 2;
+    badge = 'Area + Diagonal';
+    derivationSteps.push(
+      `w + h = √(d² + 2·Area) = ${formatNumber(sum)},  w − h = √(d² − 2·Area) = ${formatNumber(diff)}`,
+      `Width w = ${formatNumber(width)},  Height h = ${formatNumber(height)}`,
+    );
   }
 
   const diagonal = Math.hypot(width, height);
@@ -183,18 +252,20 @@ export function solveRectangle(inputs: RectangleInputStrings): RectangleSolveRes
       h: height,
       d: diagonal,
       P: perimeter,
+      area,
     };
     for (const key of enteredKeys) {
       const entered = parsed[key]!;
       const expected = expectedMap[key];
       const tol = STRICT_TOLERANCE * Math.max(1, expected);
       if (Math.abs(entered - expected) > tol) {
+        const keyName = key === 'area' ? 'Area' : key;
         return {
           status: 'invalid',
           error: {
             code: 'INCONSISTENT_INPUTS',
             title: 'Conflicting rectangle measurements',
-            details: `Entered ${key} = ${formatNumber(entered)}, but the other constraints require ${key} = ${formatNumber(expected)} (tolerance ±${STRICT_TOLERANCE}).`,
+            details: `Entered ${keyName} = ${formatNumber(entered)}, but the other constraints require ${keyName} = ${formatNumber(expected)} (tolerance ±${STRICT_TOLERANCE}).`,
             fields: [key],
           },
         };
@@ -202,17 +273,29 @@ export function solveRectangle(inputs: RectangleInputStrings): RectangleSolveRes
     }
   }
 
-  const areaFormula: RectangleWorkedFormula = {
-    id: 'rect-area',
-    title: isSquare ? 'Square / Rectangle Area Formula' : 'Rectangle Area Formula',
-    badge,
-    expression: 'Area = w × h',
-    steps: [
-      ...derivationSteps,
-      `Area = ${formatNumber(width)} × ${formatNumber(height)} = ${formatNumber(area)}`,
-    ],
-    result: area,
-  };
+  const areaFormula: RectangleWorkedFormula = isReverse
+    ? {
+        id: 'rect-reverse-area',
+        title: 'Reverse Solve from Area',
+        badge,
+        expression: 'Area = w × h',
+        steps: [
+          ...derivationSteps,
+          `Verify: ${formatNumber(width)} × ${formatNumber(height)} = ${formatNumber(area)}`,
+        ],
+        result: area,
+      }
+    : {
+        id: 'rect-area',
+        title: isSquare ? 'Square / Rectangle Area Formula' : 'Rectangle Area Formula',
+        badge,
+        expression: 'Area = w × h',
+        steps: [
+          ...derivationSteps,
+          `Area = ${formatNumber(width)} × ${formatNumber(height)} = ${formatNumber(area)}`,
+        ],
+        result: area,
+      };
 
   const relationsFormula: RectangleWorkedFormula = {
     id: 'rect-relations',

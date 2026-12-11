@@ -27,62 +27,76 @@ const EMPTY_TRIANGLE: TriangleInputStrings = {
   B: '',
   C: '',
   h: '',
+  area: '',
 };
 
-const EMPTY_CIRCLE: CircleInputStrings = { r: '', d: '', C: '' };
-const EMPTY_RECTANGLE: RectangleInputStrings = { w: '', h: '', d: '', P: '' };
-const EMPTY_TRAPEZOID: TrapezoidInputStrings = { a: '', b: '', h: '', c: '', d: '' };
+const EMPTY_CIRCLE: CircleInputStrings = { r: '', d: '', C: '', area: '' };
+const EMPTY_RECTANGLE: RectangleInputStrings = { w: '', h: '', d: '', P: '', area: '' };
+const EMPTY_TRAPEZOID: TrapezoidInputStrings = { a: '', b: '', h: '', c: '', d: '', area: '' };
 
 const TRIANGLE_PRESETS: PresetItem<TriangleInputStrings>[] = [
   {
     label: '3-4-5 Right (SSS)',
-    values: { a: '3', b: '4', c: '5', A: '', B: '', C: '', h: '' },
+    values: { a: '3', b: '4', c: '5', A: '', B: '', C: '', h: '', area: '' },
   },
   {
     label: 'Base + Height (c=10, h=6)',
-    values: { a: '', b: '', c: '10', A: '', B: '', C: '', h: '6' },
+    values: { a: '', b: '', c: '10', A: '', B: '', C: '', h: '6', area: '' },
+  },
+  {
+    label: 'Reverse: Area=30, c=10',
+    values: { a: '', b: '', c: '10', A: '', B: '', C: '', h: '', area: '30' },
+  },
+  {
+    label: 'Reverse: Area=12, a=5, b=6',
+    values: { a: '5', b: '6', c: '', A: '', B: '', C: '', h: '', area: '12' },
   },
   {
     label: 'Scalene (5, 7, 9)',
-    values: { a: '5', b: '7', c: '9', A: '', B: '', C: '', h: '' },
+    values: { a: '5', b: '7', c: '9', A: '', B: '', C: '', h: '', area: '' },
   },
   {
     label: 'SAS (6, 8, 60°)',
-    values: { a: '6', b: '8', c: '', A: '', B: '', C: '60', h: '' },
+    values: { a: '6', b: '8', c: '', A: '', B: '', C: '60', h: '', area: '' },
   },
   {
     label: 'SSA Ambiguous',
-    values: { a: '7', b: '10', c: '', A: '30', B: '', C: '', h: '' },
+    values: { a: '7', b: '10', c: '', A: '30', B: '', C: '', h: '', area: '' },
   },
   {
     label: 'Invalid Sides (1, 2, 5)',
-    values: { a: '1', b: '2', c: '5', A: '', B: '', C: '', h: '' },
+    values: { a: '1', b: '2', c: '5', A: '', B: '', C: '', h: '', area: '' },
   },
   {
     label: 'Angles ≠ 180°',
-    values: { a: '', b: '', c: '', A: '60', B: '60', C: '70', h: '' },
+    values: { a: '', b: '', c: '', A: '60', B: '60', C: '70', h: '', area: '' },
   },
 ];
 
 const CIRCLE_PRESETS: PresetItem<CircleInputStrings>[] = [
-  { label: 'Radius (r = 5)', values: { r: '5', d: '', C: '' } },
-  { label: 'Diameter (d = 12)', values: { r: '', d: '12', C: '' } },
-  { label: 'Circumference (C = 31.4159)', values: { r: '', d: '', C: '31.4159' } },
-  { label: 'Conflict (r = 5, d = 11)', values: { r: '5', d: '11', C: '' } },
+  { label: 'Radius (r = 5)', values: { r: '5', d: '', C: '', area: '' } },
+  { label: 'Reverse: Area = 100', values: { r: '', d: '', C: '', area: '100' } },
+  { label: 'Diameter (d = 12)', values: { r: '', d: '12', C: '', area: '' } },
+  { label: 'Circumference (C = 31.4159)', values: { r: '', d: '', C: '31.4159', area: '' } },
+  { label: 'Conflict (r = 5, d = 11)', values: { r: '5', d: '11', C: '', area: '' } },
 ];
 
 const RECTANGLE_PRESETS: PresetItem<RectangleInputStrings>[] = [
-  { label: 'Rectangle (w=8, h=5)', values: { w: '8', h: '5', d: '', P: '' } },
-  { label: 'Square (w=6, h=6)', values: { w: '6', h: '6', d: '', P: '' } },
-  { label: 'Width + Diagonal (w=3, d=5)', values: { w: '3', h: '', d: '5', P: '' } },
-  { label: 'Invalid Diagonal (w=6, d=5)', values: { w: '6', h: '', d: '5', P: '' } },
+  { label: 'Rectangle (w=8, h=5)', values: { w: '8', h: '5', d: '', P: '', area: '' } },
+  { label: 'Reverse: Area=48, w=6', values: { w: '6', h: '', d: '', P: '', area: '48' } },
+  { label: 'Reverse: Area=24, P=20', values: { w: '', h: '', d: '', P: '20', area: '24' } },
+  { label: 'Square (w=6, h=6)', values: { w: '6', h: '6', d: '', P: '', area: '' } },
+  { label: 'Width + Diagonal (w=3, d=5)', values: { w: '3', h: '', d: '5', P: '', area: '' } },
+  { label: 'Invalid Diagonal (w=6, d=5)', values: { w: '6', h: '', d: '5', P: '', area: '' } },
 ];
 
 const TRAPEZOID_PRESETS: PresetItem<TrapezoidInputStrings>[] = [
-  { label: 'Bases + Height (a=6, b=10, h=4)', values: { a: '6', b: '10', h: '4', c: '', d: '' } },
-  { label: 'Right Trapezoid (a=6, b=10, h=3, c=3)', values: { a: '6', b: '10', h: '3', c: '3', d: '' } },
-  { label: '4 Sides Isosceles (6, 12, 5, 5)', values: { a: '6', b: '12', h: '', c: '5', d: '5' } },
-  { label: 'Invalid Sides (2, 12, 3, 4)', values: { a: '2', b: '12', h: '', c: '3', d: '4' } },
+  { label: 'Bases + Height (a=6, b=10, h=4)', values: { a: '6', b: '10', h: '4', c: '', d: '', area: '' } },
+  { label: 'Reverse: Area=32, a=6, b=10', values: { a: '6', b: '10', h: '', c: '', d: '', area: '32' } },
+  { label: 'Reverse: Area=32, a=6, h=4', values: { a: '6', b: '', h: '4', c: '', d: '', area: '32' } },
+  { label: 'Right Trapezoid (a=6, b=10, h=3, c=3)', values: { a: '6', b: '10', h: '3', c: '3', d: '', area: '' } },
+  { label: '4 Sides Isosceles (6, 12, 5, 5)', values: { a: '6', b: '12', h: '', c: '5', d: '5', area: '' } },
+  { label: 'Invalid Sides (2, 12, 3, 4)', values: { a: '2', b: '12', h: '', c: '3', d: '4', area: '' } },
 ];
 
 export function App() {

@@ -3,7 +3,7 @@ import { solveCircle } from './solver';
 import type { CircleInputStrings } from './types';
 
 function emptyCircle(overrides: Partial<CircleInputStrings> = {}): CircleInputStrings {
-  return { r: '', d: '', C: '', ...overrides };
+  return { r: '', d: '', C: '', area: '', ...overrides };
 }
 
 describe('solveCircle', () => {
@@ -47,5 +47,17 @@ describe('solveCircle', () => {
     expect(conflict.status).toBe('invalid');
     expect(conflict.error?.code).toBe('INCONSISTENT_INPUTS');
     expect(conflict.error?.fields).toEqual(['d']);
+  });
+
+  it('reverse solves from Target Area alone and detects Area conflict', () => {
+    const res = solveCircle(emptyCircle({ area: String(25 * Math.PI) }));
+    expect(res.status).toBe('solved');
+    expect(res.solution?.radius).toBeCloseTo(5, 5);
+    expect(res.solution?.diameter).toBeCloseTo(10, 5);
+
+    const conflict = solveCircle(emptyCircle({ r: '5', area: '80' }));
+    expect(conflict.status).toBe('invalid');
+    expect(conflict.error?.code).toBe('INCONSISTENT_INPUTS');
+    expect(conflict.error?.fields).toEqual(['area']);
   });
 });

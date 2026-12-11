@@ -7,13 +7,14 @@ import type {
   CircleWorkedFormula,
 } from './types';
 
-const FIELD_KEYS: CircleFieldKey[] = ['r', 'd', 'C'];
+const FIELD_KEYS: CircleFieldKey[] = ['r', 'd', 'C', 'area'];
 const STRICT_TOLERANCE = 1e-3;
 
 const FIELD_LABELS: Record<CircleFieldKey, string> = {
   r: 'Radius (r)',
   d: 'Diameter (d)',
   C: 'Circumference (C)',
+  area: 'Target Area',
 };
 
 export function solveCircle(inputs: CircleInputStrings): CircleSolveResult {
@@ -58,7 +59,6 @@ export function solveCircle(inputs: CircleInputStrings): CircleSolveResult {
     return { status: 'empty' };
   }
 
-  // Determine radius from the first entered constraint (priority: r -> d -> C)
   let radius: number;
   let sourceKey: CircleFieldKey;
   const derivationSteps: string[] = [];
@@ -70,24 +70,30 @@ export function solveCircle(inputs: CircleInputStrings): CircleSolveResult {
     radius = parsed.d / 2;
     sourceKey = 'd';
     derivationSteps.push(`Radius r = d / 2 = ${formatNumber(parsed.d)} / 2 = ${formatNumber(radius)}`);
-  } else {
-    radius = parsed.C! / (2 * Math.PI);
+  } else if (parsed.C !== undefined) {
+    radius = parsed.C / (2 * Math.PI);
     sourceKey = 'C';
     derivationSteps.push(
-      `Radius r = C / (2π) = ${formatNumber(parsed.C!)} / (2 × π) = ${formatNumber(radius)}`,
+      `Radius r = C / (2π) = ${formatNumber(parsed.C)} / (2 × π) = ${formatNumber(radius)}`,
+    );
+  } else {
+    radius = Math.sqrt(parsed.area! / Math.PI);
+    sourceKey = 'area';
+    derivationSteps.push(
+      `Radius r = √(Area / π) = √(${formatNumber(parsed.area!)} / π) = ${formatNumber(radius)}`,
     );
   }
 
   const diameter = 2 * radius;
   const circumference = 2 * Math.PI * radius;
-  const area = Math.PI * radius * radius;
+  const area = sourceKey === 'area' ? parsed.area! : Math.PI * radius * radius;
 
-  // Strict consistency check when 2 or 3 fields are entered
   if (enteredKeys.length > 1) {
     const expectedMap: Record<CircleFieldKey, number> = {
       r: radius,
       d: diameter,
       C: circumference,
+      area,
     };
 
     for (const key of enteredKeys) {
@@ -96,12 +102,13 @@ export function solveCircle(inputs: CircleInputStrings): CircleSolveResult {
       const expected = expectedMap[key];
       const tol = STRICT_TOLERANCE * Math.max(1, expected);
       if (Math.abs(entered - expected) > tol) {
+        const keyName = key === 'area' ? 'Area' : key;
         return {
           status: 'invalid',
           error: {
             code: 'INCONSISTENT_INPUTS',
             title: 'Conflicting circle measurements',
-            details: `Entered ${key} = ${formatNumber(entered)}, but ${sourceKey} = ${formatNumber(parsed[sourceKey]!)} requires ${key} = ${formatNumber(expected)} (tolerance ±${STRICT_TOLERANCE}).`,
+            details: `Entered ${keyName} = ${formatNumber(entered)}, but ${sourceKey} = ${formatNumber(parsed[sourceKey]!)} requires ${keyName} = ${formatNumber(expected)} (tolerance ±${STRICT_TOLERANCE}).`,
             fields: [key],
           },
         };
@@ -109,18 +116,32 @@ export function solveCircle(inputs: CircleInputStrings): CircleSolveResult {
     }
   }
 
-  const areaFormula: CircleWorkedFormula = {
-    id: 'circle-area',
-    title: 'Circle Area Formula',
-    badge: `From ${FIELD_LABELS[sourceKey]}`,
-    expression: 'Area = π × r²',
-    steps: [
-      ...derivationSteps,
-      `Area = π × ${formatNumber(radius)}² = π × ${formatNumber(radius * radius)}`,
-      `Area = ${formatNumber(area)}  (${formatNumber(radius * radius)}π)`,
-    ],
-    result: area,
-  };
+  const areaFormula: CircleWorkedFormula =
+    sourceKey === 'area'
+      ? {
+          id: 'circle-reverse-area',
+          title: 'Reverse Solve from Area',
+          badge: 'From Target Area',
+          expression: 'r = √(Area / π)',
+          steps: [
+            ...derivationSteps,
+            `Diameter d = 2 × ${formatNumber(radius)} = ${formatNumber(diameter)}`,
+            `Circumference C = 2 × π × ${formatNumber(radius)} = ${formatNumber(circumference)}`,
+          ],
+          result: radius,
+        }
+      : {
+          id: 'circle-area',
+          title: 'Circle Area Formula',
+          badge: `From ${FIELD_LABELS[sourceKey]}`,
+          expression: 'Area = π × r²',
+          steps: [
+            ...derivationSteps,
+            `Area = π × ${formatNumber(radius)}² = π × ${formatNumber(radius * radius)}`,
+            `Area = ${formatNumber(area)}  (${formatNumber(radius * radius)}π)`,
+          ],
+          result: area,
+        };
 
   const relationsFormula: CircleWorkedFormula = {
     id: 'circle-relations',
@@ -138,7 +159,7 @@ export function solveCircle(inputs: CircleInputStrings): CircleSolveResult {
     diameter,
     circumference,
     area,
-    formulas: [areaFormula, relationsFormula],
+    formulas: sourceKey === 'area' ? [areaFormula] : [areaFormula, relationsFormula],
   };
 
   return { status: 'solved', solution };

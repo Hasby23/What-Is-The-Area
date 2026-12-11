@@ -1,7 +1,8 @@
 export type SideKey = 'a' | 'b' | 'c';
 export type AngleKey = 'A' | 'B' | 'C';
 export type HeightKey = 'h';
-export type FieldKey = SideKey | AngleKey | HeightKey;
+export type AreaKey = 'area';
+export type FieldKey = SideKey | AngleKey | HeightKey | AreaKey;
 
 export interface TriangleInputStrings {
   a: string;
@@ -11,6 +12,7 @@ export interface TriangleInputStrings {
   B: string;
   C: string;
   h: string;
+  area: string;
 }
 
 export interface TriangleSides {
@@ -29,6 +31,7 @@ export type FormulaMethod =
   | 'heron'
   | 'standard-right'
   | 'base-height'
+  | 'reverse-area'
   | 'sas-trig'
   | 'aas-asa-trig'
   | 'ssa-trig';
@@ -67,11 +70,13 @@ export type ValidationErrorCode =
   | 'INVALID_NUMBER'
   | 'NON_POSITIVE_SIDE'
   | 'NON_POSITIVE_HEIGHT'
+  | 'NON_POSITIVE_AREA'
   | 'INVALID_ANGLE_RANGE'
   | 'ANGLE_SUM_EXCEEDED'
   | 'ANGLE_SUM_NOT_180'
   | 'TRIANGLE_INEQUALITY'
   | 'HEIGHT_IMPOSSIBLE'
+  | 'AREA_EXCEEDS_MAX'
   | 'SSA_NO_SOLUTION'
   | 'INCONSISTENT_INPUTS';
 

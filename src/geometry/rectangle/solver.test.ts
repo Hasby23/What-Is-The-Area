@@ -3,7 +3,7 @@ import { solveRectangle } from './solver';
 import type { RectangleInputStrings } from './types';
 
 function emptyRect(overrides: Partial<RectangleInputStrings> = {}): RectangleInputStrings {
-  return { w: '', h: '', d: '', P: '', ...overrides };
+  return { w: '', h: '', d: '', P: '', area: '', ...overrides };
 }
 
 describe('solveRectangle', () => {
@@ -58,5 +58,25 @@ describe('solveRectangle', () => {
     const conflict = solveRectangle(emptyRect({ w: '3', h: '4', d: '5.1' }));
     expect(conflict.status).toBe('invalid');
     expect(conflict.error?.code).toBe('INCONSISTENT_INPUTS');
+  });
+
+  it('reverse solves from Area + w, Area + P, Area + d, and rejects AREA_EXCEEDS_MAX', () => {
+    const aw = solveRectangle(emptyRect({ area: '48', w: '6' }));
+    expect(aw.status).toBe('solved');
+    expect(aw.solution?.height).toBeCloseTo(8, 6);
+
+    const aP = solveRectangle(emptyRect({ area: '24', P: '20' }));
+    expect(aP.status).toBe('solved');
+    expect(aP.solution?.width).toBeCloseTo(6, 6);
+    expect(aP.solution?.height).toBeCloseTo(4, 6);
+
+    const ad = solveRectangle(emptyRect({ area: '12', d: '5' }));
+    expect(ad.status).toBe('solved');
+    expect(ad.solution?.width).toBeCloseTo(4, 6);
+    expect(ad.solution?.height).toBeCloseTo(3, 6);
+
+    const tooBig = solveRectangle(emptyRect({ area: '30', P: '20' }));
+    expect(tooBig.status).toBe('invalid');
+    expect(tooBig.error?.code).toBe('AREA_EXCEEDS_MAX');
   });
 });

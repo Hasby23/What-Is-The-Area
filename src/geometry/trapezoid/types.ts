@@ -1,4 +1,4 @@
-export type TrapezoidFieldKey = 'a' | 'b' | 'h' | 'c' | 'd';
+export type TrapezoidFieldKey = 'a' | 'b' | 'h' | 'c' | 'd' | 'area';
 
 export interface TrapezoidInputStrings {
   a: string;
@@ -6,6 +6,7 @@ export interface TrapezoidInputStrings {
   h: string;
   c: string;
   d: string;
+  area: string;
 }
 
 export interface TrapezoidWorkedFormula {
@@ -36,6 +37,7 @@ export type TrapezoidValidationErrorCode =
   | 'NON_POSITIVE_VALUE'
   | 'LEG_SHORTER_THAN_HEIGHT'
   | 'TRAPEZOID_INEQUALITY'
+  | 'AREA_TOO_SMALL'
   | 'INCONSISTENT_INPUTS';
 
 export interface TrapezoidValidationError {

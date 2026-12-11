@@ -10,7 +10,9 @@ interface TrapezoidSolutionPanelProps {
   inputs: TrapezoidInputStrings;
 }
 
-const FIELDS: Array<{ key: TrapezoidFieldKey; label: string }> = [
+type TrapezoidDimKey = Exclude<TrapezoidFieldKey, 'area'>;
+
+const FIELDS: Array<{ key: TrapezoidDimKey; label: string }> = [
   { key: 'a', label: 'Top Base a' },
   { key: 'b', label: 'Bottom Base b' },
   { key: 'h', label: 'Height h' },
@@ -19,7 +21,7 @@ const FIELDS: Array<{ key: TrapezoidFieldKey; label: string }> = [
 ];
 
 export function TrapezoidSolutionPanel({ solution, inputs }: TrapezoidSolutionPanelProps) {
-  const valMap: Record<TrapezoidFieldKey, number> = {
+  const valMap: Record<TrapezoidDimKey, number> = {
     a: solution.topBase,
     b: solution.bottomBase,
     h: solution.height,

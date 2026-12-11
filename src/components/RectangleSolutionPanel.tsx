@@ -10,7 +10,9 @@ interface RectangleSolutionPanelProps {
   inputs: RectangleInputStrings;
 }
 
-const FIELDS: Array<{ key: RectangleFieldKey; label: string }> = [
+type RectangleDimKey = Exclude<RectangleFieldKey, 'area'>;
+
+const FIELDS: Array<{ key: RectangleDimKey; label: string }> = [
   { key: 'w', label: 'Width w' },
   { key: 'h', label: 'Height h' },
   { key: 'd', label: 'Diagonal d' },
@@ -18,7 +20,7 @@ const FIELDS: Array<{ key: RectangleFieldKey; label: string }> = [
 ];
 
 export function RectangleSolutionPanel({ solution, inputs }: RectangleSolutionPanelProps) {
-  const valMap: Record<RectangleFieldKey, number> = {
+  const valMap: Record<RectangleDimKey, number> = {
     w: solution.width,
     h: solution.height,
     d: solution.diagonal,

@@ -3,7 +3,7 @@ import { solveTrapezoid } from './solver';
 import type { TrapezoidInputStrings } from './types';
 
 function emptyTrap(overrides: Partial<TrapezoidInputStrings> = {}): TrapezoidInputStrings {
-  return { a: '', b: '', h: '', c: '', d: '', ...overrides };
+  return { a: '', b: '', h: '', c: '', d: '', area: '', ...overrides };
 }
 
 describe('solveTrapezoid', () => {
@@ -54,5 +54,19 @@ describe('solveTrapezoid', () => {
     const conflict = solveTrapezoid(emptyTrap({ a: '6', b: '10', h: '3', c: '3', d: '5.1' }));
     expect(conflict.status).toBe('invalid');
     expect(conflict.error?.code).toBe('INCONSISTENT_INPUTS');
+  });
+
+  it('reverse solves from Area + (a, b), (a, h), (b, h) and rejects AREA_TOO_SMALL', () => {
+    const ab = solveTrapezoid(emptyTrap({ area: '32', a: '6', b: '10' }));
+    expect(ab.status).toBe('solved');
+    expect(ab.solution?.height).toBeCloseTo(4, 6);
+
+    const ah = solveTrapezoid(emptyTrap({ area: '32', a: '6', h: '4' }));
+    expect(ah.status).toBe('solved');
+    expect(ah.solution?.bottomBase).toBeCloseTo(10, 6);
+
+    const small = solveTrapezoid(emptyTrap({ area: '10', a: '6', h: '4' }));
+    expect(small.status).toBe('invalid');
+    expect(small.error?.code).toBe('AREA_TOO_SMALL');
   });
 });

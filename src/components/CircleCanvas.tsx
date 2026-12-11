@@ -6,6 +6,7 @@ import type {
   CircleValidationError,
 } from '../geometry/circle/types';
 import { formatNumber } from '../utils/format';
+import { TargetAreaBar } from './TargetAreaBar';
 
 interface CircleCanvasProps {
   inputs: CircleInputStrings;
@@ -19,13 +20,15 @@ const CY = 242;
 const R = 134;
 const DIA_ANGLE = (38 * Math.PI) / 180;
 
-const PILL_COORDS: Record<CircleFieldKey, { x: number; y: number }> = {
+type CircleDiagramFieldKey = Exclude<CircleFieldKey, 'area'>;
+
+const PILL_COORDS: Record<CircleDiagramFieldKey, { x: number; y: number }> = {
   r: { x: CX + R * 0.52, y: CY - 24 },
   d: { x: CX - R * 0.45, y: CY + 48 },
   C: { x: CX, y: CY - R - 32 },
 };
 
-const FIELD_ORDER: CircleFieldKey[] = ['r', 'd', 'C'];
+const FIELD_ORDER: CircleDiagramFieldKey[] = ['r', 'd', 'C'];
 
 export function CircleCanvas({
   inputs,
@@ -164,6 +167,13 @@ export function CircleCanvas({
           );
         })}
       </div>
+
+      <TargetAreaBar
+        value={inputs.area}
+        derivedArea={solution?.area}
+        hasError={errorFields.has('area')}
+        onChange={(val) => onChangeField('area', val)}
+      />
 
       <div className="canvas-footer">
         <span>

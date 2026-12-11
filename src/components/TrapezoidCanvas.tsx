@@ -6,6 +6,7 @@ import type {
   TrapezoidValidationError,
 } from '../geometry/trapezoid/types';
 import { formatNumber } from '../utils/format';
+import { TargetAreaBar } from './TargetAreaBar';
 
 interface TrapezoidCanvasProps {
   inputs: TrapezoidInputStrings;
@@ -14,7 +15,9 @@ interface TrapezoidCanvasProps {
   onChangeField: (field: TrapezoidFieldKey, value: string) => void;
 }
 
-const FIELD_ORDER: TrapezoidFieldKey[] = ['a', 'b', 'c', 'd', 'h'];
+type TrapezoidDiagramFieldKey = Exclude<TrapezoidFieldKey, 'area'>;
+
+const FIELD_ORDER: TrapezoidDiagramFieldKey[] = ['a', 'b', 'c', 'd', 'h'];
 
 export function TrapezoidCanvas({
   inputs,
@@ -53,7 +56,7 @@ export function TrapezoidCanvas({
   const foot = { x: tl.x, y: bottomY };
   const polygonPoints = `${bl.x.toFixed(1)},${bl.y.toFixed(1)} ${br.x.toFixed(1)},${br.y.toFixed(1)} ${tr.x.toFixed(1)},${tr.y.toFixed(1)} ${tl.x.toFixed(1)},${tl.y.toFixed(1)}`;
 
-  const pillCoords: Record<TrapezoidFieldKey, { x: number; y: number }> = {
+  const pillCoords: Record<TrapezoidDiagramFieldKey, { x: number; y: number }> = {
     a: { x: (tl.x + tr.x) / 2, y: Math.max(28, topY - 28) },
     b: { x: (bl.x + br.x) / 2, y: Math.min(SVG_HEIGHT - 28, bottomY + 30) },
     c: { x: Math.max(58, (bl.x + tl.x) / 2 - 52), y: (bl.y + tl.y) / 2 },
@@ -229,6 +232,13 @@ export function TrapezoidCanvas({
           );
         })}
       </div>
+
+      <TargetAreaBar
+        value={inputs.area}
+        derivedArea={solution?.area}
+        hasError={errorFields.has('area')}
+        onChange={(val) => onChangeField('area', val)}
+      />
 
       <div className="canvas-footer">
         <span>

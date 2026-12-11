@@ -1,9 +1,10 @@
-export type CircleFieldKey = 'r' | 'd' | 'C';
+export type CircleFieldKey = 'r' | 'd' | 'C' | 'area';
 
 export interface CircleInputStrings {
   r: string;
   d: string;
   C: string;
+  area: string;
 }
 
 export interface CircleWorkedFormula {

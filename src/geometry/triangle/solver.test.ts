@@ -4,7 +4,7 @@ import { solveTriangle } from './solver';
 import type { TriangleInputStrings } from './types';
 
 function emptyInputs(overrides: Partial<TriangleInputStrings> = {}): TriangleInputStrings {
-  return { a: '', b: '', c: '', A: '', B: '', C: '', h: '', ...overrides };
+  return { a: '', b: '', c: '', A: '', B: '', C: '', h: '', area: '', ...overrides };
 }
 
 describe('formatNumber', () => {
@@ -172,5 +172,32 @@ describe('solveTriangle', () => {
     expect(sol.sides.b).toBeCloseTo(10, 5);
     expect(sol.isRightTriangle).toBe(true);
     expect(sol.height).toBeCloseTo(5, 5);
+  });
+
+  it('reverse solves from Area + c, Area + 2 sides (2 solutions & max error), Area + angles, and checks Area conflict', () => {
+    const ac = solveTriangle(emptyInputs({ area: '30', c: '10' }));
+    expect(ac.status).toBe('solved');
+    expect(ac.solutions[0].height).toBeCloseTo(6, 6);
+    expect(ac.solutions[0].hasUniqueShape).toBe(false);
+
+    const a2s = solveTriangle(emptyInputs({ area: '12', a: '5', b: '6' }));
+    expect(a2s.status).toBe('solved');
+    expect(a2s.isAmbiguousSsa).toBe(true);
+    expect(a2s.solutions).toHaveLength(2);
+    expect(a2s.solutions[0].area).toBeCloseTo(12, 5);
+    expect(a2s.solutions[1].area).toBeCloseTo(12, 5);
+
+    const tooBig = solveTriangle(emptyInputs({ area: '20', a: '5', b: '6' }));
+    expect(tooBig.status).toBe('invalid');
+    expect(tooBig.error?.code).toBe('AREA_EXCEEDS_MAX');
+
+    const aaa = solveTriangle(emptyInputs({ area: String(9 * Math.sqrt(3)), A: '60', B: '60' }));
+    expect(aaa.status).toBe('solved');
+    expect(aaa.solutions[0].sides.a).toBeCloseTo(6, 4);
+
+    const conflict = solveTriangle(emptyInputs({ a: '3', b: '4', c: '5', area: '7' }));
+    expect(conflict.status).toBe('invalid');
+    expect(conflict.error?.code).toBe('INCONSISTENT_INPUTS');
+    expect(conflict.error?.fields).toEqual(['area']);
   });
 });
