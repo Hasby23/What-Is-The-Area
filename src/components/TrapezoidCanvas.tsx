@@ -101,7 +101,7 @@ export function TrapezoidCanvas({
                   ? 'rgba(148, 163, 184, 0.08)'
                   : 'rgba(37, 99, 235, 0.08)'
             }
-            stroke={error ? '#dc2626' : isPlaceholder ? '#94a3b8' : '#1e293b'}
+            stroke={error ? '#dc2626' : isPlaceholder ? '#94a3b8' : 'var(--svg-stroke)'}
             strokeWidth={isPlaceholder ? '2' : '2.6'}
             strokeDasharray={isPlaceholder ? '6 5' : undefined}
             strokeLinejoin="round"
@@ -161,7 +161,7 @@ export function TrapezoidCanvas({
               cy={pt.y}
               r="4"
               fill="#0f172a"
-              stroke="#ffffff"
+              stroke="var(--svg-vertex-stroke)"
               strokeWidth="1.5"
             />
           ))}

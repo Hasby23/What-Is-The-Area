@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CircleCanvas } from './components/CircleCanvas';
 import { CircleSolutionPanel } from './components/CircleSolutionPanel';
-import { Header, type ShapeKind } from './components/Header';
+import { Header, type ShapeKind, type ThemeMode } from './components/Header';
 import { PresetBar, type PresetItem } from './components/PresetBar';
 import { RectangleCanvas } from './components/RectangleCanvas';
 import { RectangleSolutionPanel } from './components/RectangleSolutionPanel';
@@ -99,8 +99,21 @@ const TRAPEZOID_PRESETS: PresetItem<TrapezoidInputStrings>[] = [
   { label: 'Invalid Sides (2, 12, 3, 4)', values: { a: '2', b: '12', h: '', c: '3', d: '4', area: '' } },
 ];
 
+function getInitialTheme(): ThemeMode {
+  if (typeof window === 'undefined') return 'light';
+  const saved = window.localStorage.getItem('whatisthearea-theme');
+  if (saved === 'light' || saved === 'dark') return saved;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
 export function App() {
+  const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
   const [activeShape, setActiveShape] = useState<ShapeKind>('triangle');
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    window.localStorage.setItem('whatisthearea-theme', theme);
+  }, [theme]);
   const [triInputs, setTriInputs] = useState<TriangleInputStrings>(EMPTY_TRIANGLE);
   const [selectedSolutionIdx, setSelectedSolutionIdx] = useState(0);
   const [circleInputs, setCircleInputs] = useState<CircleInputStrings>(EMPTY_CIRCLE);
@@ -135,7 +148,12 @@ export function App() {
 
   return (
     <div className="app-shell">
-      <Header activeShape={activeShape} onSelectShape={setActiveShape} />
+      <Header
+        activeShape={activeShape}
+        onSelectShape={setActiveShape}
+        theme={theme}
+        onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+      />
 
       {activeShape === 'triangle' ? (
         <>

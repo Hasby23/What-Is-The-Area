@@ -110,8 +110,8 @@ export function CircleCanvas({
           />
 
           {/* Center & edge dots */}
-          <circle cx={CX} cy={CY} r="4.5" fill="#0f172a" stroke="#ffffff" strokeWidth="1.5" />
-          <circle cx={CX + R} cy={CY} r="3.8" fill="#2563eb" stroke="#ffffff" strokeWidth="1.5" />
+          <circle cx={CX} cy={CY} r="4.5" fill="#0f172a" stroke="var(--svg-vertex-stroke)" strokeWidth="1.5" />
+          <circle cx={CX + R} cy={CY} r="3.8" fill="#2563eb" stroke="var(--svg-vertex-stroke)" strokeWidth="1.5" />
         </svg>
 
         {FIELD_ORDER.map((field) => {
